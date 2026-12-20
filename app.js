@@ -1,5 +1,5 @@
 const PIN = '2300';
-const state = { oriental: [], orientalCredits: [], henne: [], amazon: [], ebay: [] };
+const state = { oriental: [], orientalCredits: [], amazon: [] };
 const PENNYLANE_HEADERS = [
   'Date',
   'Code Journal',
@@ -67,9 +67,7 @@ window.addEventListener('DOMContentLoaded', () => {
   el('lockButton').addEventListener('click', () => { sessionStorage.removeItem('journalUnlocked'); window.location.href = 'index.html'; });
   el('orientalFile').addEventListener('change', handleOriental);
   el('orientalCreditFile')?.addEventListener('change', handleOrientalCredits);
-  el('henneFile')?.addEventListener('change', handleEnedi);
   el('amazonFile').addEventListener('change', handleAmazon);
-  el('ebayFile')?.addEventListener('change', handleEbay);
   el('previewButton').addEventListener('click', render);
   el('pdfButton').addEventListener('click', exportPdf);
   el('csvButton')?.addEventListener('click', exportCsv);
@@ -196,20 +194,6 @@ async function handleOriental(event) {
   render();
 }
 
-async function handleEnedi(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  el('henneStatus').textContent = 'Lecture du PDF...';
-  try {
-    state.henne = await parsePrestaPdf(file, 'Henne Discount', { forceVatRate: 20 });
-    el('henneStatus').textContent = state.henne.length + ' transaction(s) lue(s)';
-  } catch (error) {
-    state.henne = [];
-    el('henneStatus').textContent = 'Lecture impossible : ' + error.message;
-  }
-  render();
-}
-
 async function handleOrientalCredits(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -221,15 +205,6 @@ async function handleOrientalCredits(event) {
     state.orientalCredits = [];
     el('orientalCreditStatus').textContent = 'Lecture impossible : ' + error.message;
   }
-  render();
-}
-
-async function handleEbay(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  const text = await file.text();
-  state.ebay = parseEbayCsv(text);
-  el('ebayStatus').textContent = state.ebay.length + ' commande(s) lue(s)';
   render();
 }
 
@@ -374,7 +349,7 @@ function findCreditReference(lines) {
   return findCreditSlipNumber(lines);
 }
 
-async function parsePrestaPdf(file, source, options = {}) {
+async function parsePrestaPdf(file, source) {
   const pdfjsLib = globalThis.pdfjsLib;
   if (!pdfjsLib) throw new Error('lecteur PDF non charge');
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
@@ -385,7 +360,7 @@ async function parsePrestaPdf(file, source, options = {}) {
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
     const lines = extractPdfLines(content.items);
-    const invoice = parsePrestaInvoiceLines(lines, source, i, options);
+    const invoice = parsePrestaInvoiceLines(lines, source, i);
     if (invoice) invoices.push(invoice);
     else rejected.push(i);
   }
@@ -413,7 +388,7 @@ function extractPdfLines(items) {
     .filter(Boolean);
 }
 
-function parsePrestaInvoiceLines(lines, source, fallbackIndex, options = {}) {
+function parsePrestaInvoiceLines(lines, source, fallbackIndex) {
   const text = lines.join('\n');
   const headerData = findPrestaHeaderData(lines);
   const isExempt259B = hasVatExemption259B(lines);
@@ -426,11 +401,7 @@ function parsePrestaInvoiceLines(lines, source, fallbackIndex, options = {}) {
   let rate = vatEvidence.rate ?? detectPrestaVatRate(lines, ht, vat, ttc);
 
   if (ttc === null) return null;
-  if (options.forceVatRate === 20) {
-    rate = 20;
-    ht = round2(ttc / 1.2);
-    vat = round2(ttc - ht);
-  } else if (isExempt259B) rate = 0;
+  if (isExempt259B) rate = 0;
   if (rate === 0) {
     ht = ttc;
     vat = 0;
@@ -683,65 +654,6 @@ function detectVatRate(text, ht, tax, ttc) {
   return null;
 }
 
-function parseEbayCsv(text) {
-  const rows = parseDelimited(text, ';');
-  const headerIndex = rows.findIndex((row) => row.map(cleanHeader).includes('numero_de_commande') && row.map(cleanHeader).includes('prix_total'));
-  if (headerIndex === -1) return [];
-  const headers = rows[headerIndex].map(cleanHeader);
-  const data = rows.slice(headerIndex + 1).filter((row) => row.some((cell) => String(cell || '').trim()));
-  const grouped = new Map();
-  for (const row of data) {
-    const item = Object.fromEntries(headers.map((header, index) => [header, row[index] || '']));
-    const order = item.numero_de_commande || item.numero_de_la_commande || '';
-    if (!order) continue;
-    const ttcLine = parseMoney(item.prix_total);
-    if (!ttcLine) continue;
-    const current = grouped.get(order) || {
-      source: 'eBay',
-      date: normalizeEbayDate(item.date_de_vente || item.date_de_paiement),
-      reference: order,
-      payment: cleanPayment(item.mode_de_paiement || 'eBay'),
-      vatRate: 20,
-      ht: 0,
-      vat: 0,
-      ttc: 0,
-      confidence: 'Commande eBay'
-    };
-    current.ttc = round2(current.ttc + ttcLine);
-    current.ht = round2(current.ttc / 1.2);
-    current.vat = round2(current.ttc - current.ht);
-    grouped.set(order, current);
-  }
-  return Array.from(grouped.values()).sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.reference.localeCompare(b.reference));
-}
-
-function parseDelimited(text, delimiter) {
-  const rows = [];
-  let row = [], value = '', quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i], next = text[i + 1];
-    if (char === '"' && quoted && next === '"') { value += '"'; i++; }
-    else if (char === '"') quoted = !quoted;
-    else if (char === delimiter && !quoted) { row.push(value); value = ''; }
-    else if ((char === '\n' || char === '\r') && !quoted) {
-      if (char === '\r' && next === '\n') i++;
-      row.push(value); rows.push(row); row = []; value = '';
-    } else value += char;
-  }
-  if (value || row.length) { row.push(value); rows.push(row); }
-  return rows;
-}
-
-function normalizeEbayDate(value) {
-  const text = String(value || '').trim().toLowerCase();
-  const months = { janv: '01', 'janv.': '01', janvier: '01', fevr: '02', 'févr.': '02', 'fevr.': '02', fevrier: '02', février: '02', mars: '03', avr: '04', 'avr.': '04', avril: '04', mai: '05', juin: '06', juil: '07', 'juil.': '07', juillet: '07', aout: '08', août: '08', sept: '09', 'sept.': '09', septembre: '09', oct: '10', 'oct.': '10', octobre: '10', nov: '11', 'nov.': '11', novembre: '11', dec: '12', 'déc.': '12', 'dec.': '12', decembre: '12', décembre: '12' };
-  const match = text.match(/(\d{1,2})-([a-zéû\.]+)-(\d{2,4})/i);
-  if (!match) return normalizeFrenchDate(value);
-  const year = match[3].length === 2 ? '20' + match[3] : match[3];
-  const month = months[match[2]] || '01';
-  return year + '-' + month + '-' + match[1].padStart(2, '0');
-}
-
 function parseAmazonCsv(text) {
   const rows = parseCsv(text);
   const headerIndex = rows.findIndex((row) => row.map(cleanHeader).includes('date_heure') && row.map(cleanHeader).includes('numero_de_la_commande'));
@@ -861,7 +773,7 @@ function normalizeAmazonDateRobust(value) {
 }
 
 function allTransactions() {
-  return [...state.oriental, ...state.orientalCredits, ...state.henne, ...state.amazon, ...state.ebay].sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.source.localeCompare(b.source));
+  return [...state.oriental, ...state.orientalCredits, ...state.amazon].sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.source.localeCompare(b.source));
 }
 
 function buildSummary(rows) {
@@ -1131,12 +1043,6 @@ function buildSourceControlRows(rows) {
   if ([...sources].some((source) => /Oriental Discount - Avoir/i.test(source))) {
     controlRows.push(['Source Oriental Discount avoirs', 'Extrait des avoirs PrestaShop']);
   }
-  if ([...sources].some((source) => /Henne Discount/i.test(source))) {
-    controlRows.push(['Source Henne Discount', 'Extrait des factures de ventes']);
-  }
-  if ([...sources].some((source) => /^eBay$/i.test(source))) {
-    controlRows.push(['Source eBay ventes', 'Rapport des commandes']);
-  }
   controlRows.push(['Contrôle cohérence', 'OK']);
   return controlRows;
 }
@@ -1323,8 +1229,6 @@ function pennylaneSalesChannel(source) {
   const value = String(source || '');
   if (/Amazon/i.test(value)) return 'Amazon';
   if (/Oriental Discount/i.test(value)) return 'Oriental Discount';
-  if (/Henne Discount/i.test(value)) return 'Henne Discount';
-  if (/eBay/i.test(value)) return 'eBay';
   return 'Non precise';
 }
 
@@ -1427,8 +1331,6 @@ function normalizedAccountingSource(source) {
   const value = String(source || '');
   if (/Amazon/i.test(value)) return 'Amazon';
   if (/Oriental Discount/i.test(value)) return 'Oriental Discount';
-  if (/Henne Discount/i.test(value)) return 'Henne Discount';
-  if (/eBay/i.test(value)) return 'eBay';
   return value || 'Non precise';
 }
 
@@ -1441,7 +1343,7 @@ function accountingType(row) {
 }
 
 function accountingSortKey(source, type, rate) {
-  const sourceOrder = { 'Amazon': '1', 'Oriental Discount': '2', 'eBay': '3', 'Henne Discount': '4' }[source] || '9';
+  const sourceOrder = { 'Amazon': '1', 'Oriental Discount': '2' }[source] || '9';
   const typeOrder = { 'Ventes': '1', 'Ventes exonérées': '2', 'Avoirs': '3', 'Remboursements': '4' }[type] || '9';
   return sourceOrder + '-' + typeOrder + '-' + String(rate).padStart(3, '0');
 }
