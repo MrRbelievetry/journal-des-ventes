@@ -58,6 +58,10 @@ assert(!html.includes('CSV Pennylane'));
 assert(html.includes('pennylaneXlsxButton'));
 assert(html.includes('csvButton'));
 assert(html.includes('summaryCsvButton'));
+assert(!/henneFile|ebayFile/i.test(html));
+assert(html.includes('orientalFile'));
+assert(html.includes('orientalCreditFile'));
+assert(html.includes('amazonFile'));
 
 api.initPennylaneSettings();
 assert.strictEqual(api.getPennylaneSettings().journalCode, 'VT');
@@ -108,8 +112,8 @@ const sampleRows = [
   { source: 'Amazon - Remboursement', date: '2026-07-03', reference: '407-1', payment: 'Remboursement Amazon', vatRate: 20, ht: -10, vat: -2, ttc: -12 },
   { source: 'Oriental Discount - Avoir', date: '2026-07-04', reference: 'AV0001', payment: 'PayPal', vatRate: 20, ht: -30, vat: -6, ttc: -36 },
   { source: 'Oriental Discount', date: '2026-07-05', reference: 'FA0001', payment: 'PayPal', vatRate: 0, ht: 44.02, vat: 0, ttc: 44.02 },
-  { source: 'Henne Discount', date: '2026-07-06', reference: 'FAH001', payment: 'CB', vatRate: 20, ht: 10, vat: 2, ttc: 12 },
-  { source: 'eBay', date: '2026-07-07', reference: 'EB001', payment: 'eBay', vatRate: 20, ht: 20, vat: 4, ttc: 24 }
+
+
 ];
 
 assert.strictEqual(api.validateSourceRowsForPennylane(sampleRows).length, 0);
@@ -119,7 +123,7 @@ const customSettings = { journalCode: 'VTE', clientAccount: '411999', salesAccou
 const entries = sampleRows.flatMap((row, index) => api.buildPennylaneEntriesForTransaction(row, index + 1, true, issues, customSettings));
 assert.strictEqual(issues.length, 0);
 assert.strictEqual(api.validatePennylaneEntries(entries).length, 0);
-assert.strictEqual(entries.length, 17);
+assert.strictEqual(entries.length, 11);
 assert(entries.every((entry) => entry[api.PENNYLANE_HEADERS[1]] === 'VTE'));
 assert(entries.some((entry) => entry[api.PENNYLANE_HEADERS[2]] === '707999'));
 assert(entries.some((entry) => entry[api.PENNYLANE_HEADERS[2]] === '445799'));
@@ -133,8 +137,8 @@ assert(!entries.some((entry) => entry[api.PENNYLANE_HEADERS[8]] === '407-1' && /
 const categories = new Map(entries.map((entry) => [entry[api.PENNYLANE_HEADERS[7]], entry[api.PENNYLANE_HEADERS[12]]]));
 assert([...categories.values()].includes('Amazon'));
 assert([...categories.values()].includes('Oriental Discount'));
-assert([...categories.values()].includes('Henne Discount'));
-assert([...categories.values()].includes('eBay'));
+
+
 assert.strictEqual(api.buildPennylanePieceNumber(sampleRows[1], sampleRows[1].reference), 'RBS-407-1-20260703');
 
 const byPiece = new Map();
