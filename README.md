@@ -6,9 +6,7 @@ Application web statique pour generer un journal des ventes et avoirs a partir d
 
 - Oriental Discount : factures PrestaShop PDF
 - Oriental Discount : avoirs PrestaShop PDF
-- Henne Discount : factures PrestaShop PDF
 - Amazon : rapport d'activite CSV
-- eBay : rapport de commandes CSV
 
 ## Exports
 
