@@ -11,7 +11,7 @@
     <script src="vendor/jspdf.umd.min.js" defer></script>
     <script src="vendor/jspdf.plugin.autotable.min.js" defer></script>
     <script src="vendor/xlsx.full.min.js" defer></script>
-    <script src="app.js?v=39" defer></script>
+    <script src="app.js?v=40" defer></script>
       </head>
   <body>
     <main>
@@ -87,30 +87,13 @@
 
           <article class="source-card active">
             <div>
-              <h2><button type="button" class="help-dot" aria-label="Aide" title="Aller dans le back office Henne Discount, partie Commande, puis Factures.">?</button> Source 2 - Henne Discount</h2>
-              <p>Factures PrestaShop en PDF, TVA 20 %</p>
-            </div>
-            <input id="henneFile" type="file" accept="application/pdf,.pdf">
-            <output id="henneStatus">Aucun fichier importe</output>
-          </article>
-
-          <article class="source-card active">
-            <div>
-              <h2><button type="button" class="help-dot" aria-label="Aide" title="Aller dans Amazon Seller Central, puis juste sous le logo ouvrir la partie Référentiel des rapports.">?</button> Source 3 - Amazon</h2>
+              <h2><button type="button" class="help-dot" aria-label="Aide" title="Aller dans Amazon Seller Central, puis juste sous le logo ouvrir la partie Référentiel des rapports.">?</button> Source 2 - Amazon</h2>
               <p>Rapport des transactions en CSV</p>
             </div>
             <input id="amazonFile" type="file" accept=".csv,text/csv">
             <output id="amazonStatus">Aucun fichier importe</output>
           </article>
 
-          <article class="source-card active">
-            <div>
-              <h2><button type="button" class="help-dot" aria-label="Aide" title="Aller dans le Hub Vendeur, partie Commandes, sélectionner toutes les commandes, puis filtrer par date.">?</button> Source 4 - eBay</h2>
-              <p>Rapport des commandes en CSV, TVA 20 %</p>
-            </div>
-            <input id="ebayFile" type="file" accept=".csv,text/csv">
-            <output id="ebayStatus">Aucun fichier importe</output>
-          </article>
         </section>
 
         <section class="actions-panel">
